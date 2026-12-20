@@ -31,6 +31,25 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
   orbit.minDistance = 0.3
   orbit.maxDistance = 4.5
   orbit.maxPolarAngle = Math.PI * 0.92
+  orbit.enableZoom = false // o scroll muda o campo de visão (zoom da lente), sem mover a câmera
+
+  const FOV_MIN = 18
+  const FOV_MAX = 90
+  const FOV_HOME = camera.fov
+  let fovTarget = camera.fov
+  dom.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      const unit = e.deltaMode === 1 ? 33 : 1 // linhas → pixels
+      // exponencial: cada passo é uma fração do FOV atual, então o zoom parece uniforme
+      fovTarget = THREE.MathUtils.clamp(fovTarget * Math.exp((e.deltaY * unit) * 0.0012), FOV_MIN, FOV_MAX)
+    },
+    { passive: false },
+  )
+  dom.addEventListener('dblclick', (e) => {
+    if (e.shiftKey) fovTarget = FOV_HOME
+  })
 
   const fp = new PointerLockControls(camera, dom)
   const keys = new Set<string>()
@@ -76,6 +95,10 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
       }
     },
     update(dt) {
+      if (Math.abs(camera.fov - fovTarget) > 0.01) {
+        camera.fov += (fovTarget - camera.fov) * (1 - Math.exp(-12 * dt))
+        camera.updateProjectionMatrix()
+      }
       if (mode === 'orbita') {
         orbit.update()
       } else if (fp.isLocked) {

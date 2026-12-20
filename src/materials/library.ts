@@ -16,6 +16,16 @@ export type MaterialId =
   | 'fur'
   | 'screen'
   | 'azulejoX'
+  | 'wallSand'
+  | 'wallGreige'
+  | 'wallSage'
+  | 'wallOffwhite'
+  | 'ceilingSoft'
+  | 'baseboardSoft'
+  | 'floorOak'
+  | 'floorConcrete'
+  | 'tileSubway'
+  | 'tileSlat'
 
 export const MATERIAL_LABELS: Record<MaterialId, string> = {
   porcelain: 'Porcelanato',
@@ -31,6 +41,16 @@ export const MATERIAL_LABELS: Record<MaterialId, string> = {
   fur: 'Felpudo bege',
   screen: 'Tela',
   azulejoX: 'Azulejo em X',
+  wallSand: 'Areia (linho)',
+  wallGreige: 'Greige',
+  wallSage: 'Verde-sálvia',
+  wallOffwhite: 'Off-white',
+  ceilingSoft: 'Teto branco-gelo',
+  baseboardSoft: 'Rodapé branco-gelo',
+  floorOak: 'Carvalho claro',
+  floorConcrete: 'Cimento claro',
+  tileSubway: 'Azulejo tijolinho',
+  tileSlat: 'Ripado de carvalho',
 }
 
 type RGB = [number, number, number]
@@ -99,21 +119,21 @@ function porcelain(): THREE.MeshStandardMaterial {
   return m
 }
 
-function plaster(base: string, stains: number, seed: number, repeat: [number, number]): THREE.MeshStandardMaterial {
+function plaster(base: string, stains: number, seed: number, repeat: [number, number], soft = false): THREE.MeshStandardMaterial {
   const cloud = makeTileFbm(seed, 2, 5)
   const trowel = makeTileFbm(seed + 1, 4, 4)
   const grain = makeTileFbm(seed + 2, 64, 2)
   const stain = makeTileFbm(seed + 3, 3, 5)
   const lit = hex(base)
-  const dark = mul(lit, 0.72)
-  const mold = hex('#5a5852')
+  const dark = mul(lit, soft ? 0.9 : 0.72)
+  const mold = soft ? mul(lit, 0.8) : hex('#5a5852')
   const m = new THREE.MeshStandardMaterial()
   applyPbr(
     m,
     {
       size: 1024,
       repeat,
-      normalStrength: 1.6,
+      normalStrength: soft ? 0.9 : 1.6,
       sample: (u, v) => {
         const c = cloud(u, v)
         const t = trowel(u * 1.0, v * 6.0 % 1)
@@ -267,6 +287,155 @@ function azulejoX(): THREE.MeshStandardMaterial {
   return m
 }
 
+function oakFloor(): THREE.MeshStandardMaterial {
+  // a textura cobre 1,8 m: 9 tábuas de 20 cm de largura, comprimento de 90 cm com emendas defasadas
+  const cols = 9
+  const fine = makeTileFbm(101, 12, 3)
+  const broad = makeTileFbm(102, 3, 3)
+  const r = makeRng(9)
+  const tint: number[] = []
+  const offs: number[] = []
+  for (let i = 0; i < cols; i++) {
+    tint.push(r())
+    offs.push(r())
+  }
+  const light = hex('#dcc6a2')
+  const dark = hex('#b99c74')
+  const m = new THREE.MeshStandardMaterial()
+  applyPbr(
+    m,
+    {
+      size: 1024,
+      repeat: [3.5 / 1.8, 3.6 / 1.8],
+      normalStrength: 1.1,
+      sample: (u, v) => {
+        const cu = u * cols
+        const col = Math.floor(cu)
+        const fu = cu - col
+        const vv = v * 2 + offs[col] * 2
+        const fv = vv - Math.floor(vv)
+        const edge = Math.min(Math.min(fu, 1 - fu) * 0.2, Math.min(fv, 1 - fv) * 0.9) // metros até a emenda
+        const gap = edge < 0.0025
+        const soft = smoothstep(0.001, 0.007, edge)
+        const grain = fine(u, 0.37) * 0.7 + fine(u * 1.0, v) * 0.3
+        const t = clamp01(0.25 + 0.4 * tint[col] + 0.3 * grain + 0.15 * broad(u, v))
+        const col3 = mul(mix(light, dark, t), 0.96 + 0.08 * grain)
+        return {
+          albedo: gap ? mul(col3, 0.72) : col3,
+          height: 0.5 + 0.35 * grain * soft - (gap ? 0.3 : 0),
+          roughness: 0.42 + 0.14 * grain,
+          ao: lerp(0.55, 1, soft),
+        }
+      },
+    },
+    0.9,
+  )
+  return m
+}
+
+function concreteFloor(): THREE.MeshStandardMaterial {
+  // porcelanato cimento queimado, peças de 60 cm, rejunte quase do mesmo tom
+  const cells = 3
+  const grout = 0.006
+  const cloud = makeTileFbm(111, 3, 5)
+  const speck = makeTileFbm(112, 48, 2)
+  const m = new THREE.MeshStandardMaterial()
+  applyPbr(
+    m,
+    {
+      size: 1024,
+      repeat: [3.5 / 1.8, 3.6 / 1.8],
+      normalStrength: 1.2,
+      sample: (u, v) => {
+        const cu = u * cells
+        const cv = v * cells
+        const col = Math.floor(cu)
+        const row = Math.floor(cv)
+        const edge = Math.min(cu - col, 1 - (cu - col), cv - row, 1 - (cv - row))
+        const soft = smoothstep(grout * 0.4, grout * 1.5, edge)
+        const c = cloud(u, v)
+        const sp = speck(u, v)
+        const tile = mul(mix(hex('#bdbab3'), hex('#d0cdc6'), c), tintVariation(col, row) * (0.97 + 0.06 * sp))
+        return {
+          albedo: mix(hex('#a8a59e'), tile, soft),
+          height: 0.5 + 0.5 * soft + 0.1 * sp,
+          roughness: lerp(0.9, 0.5 + 0.15 * c, soft),
+          ao: lerp(0.55, 1, soft),
+        }
+      },
+    },
+    1,
+  )
+  return m
+}
+
+function subwayTile(): THREE.MeshStandardMaterial {
+  // a textura cobre 40 × 40 cm: 2 colunas de 20 cm × 4 fiadas de 10 cm, assentadas com meia-junta
+  const cloud = makeTileFbm(121, 4, 3)
+  const m = new THREE.MeshStandardMaterial()
+  applyPbr(
+    m,
+    {
+      size: 1024,
+      repeat: [2.5, 2.5],
+      normalStrength: 1.4,
+      sample: (u, v) => {
+        const row = Math.floor(v * 4)
+        const uu = u * 2 + (row % 2) * 0.5
+        const fu = uu - Math.floor(uu)
+        const fv = v * 4 - row
+        const edge = Math.min(Math.min(fu, 1 - fu) * 0.2, Math.min(fv, 1 - fv) * 0.1)
+        const soft = smoothstep(0.0006, 0.0028, edge)
+        const c = cloud(u, v)
+        const tile = mul(mix(hex('#e9e4d9'), hex('#f2eee5'), c), tintVariation(Math.floor(uu), row))
+        return {
+          albedo: mix(hex('#b9b3a6'), tile, soft),
+          height: 0.35 + 0.65 * soft,
+          roughness: lerp(0.9, 0.3 + 0.1 * c, soft),
+          ao: lerp(0.55, 1, soft),
+        }
+      },
+    },
+    1,
+  )
+  return m
+}
+
+function slatPanel(): THREE.MeshStandardMaterial {
+  // ripas verticais de carvalho (3,4 cm) sobre fundo escuro, 8 por 40 cm
+  const fine = makeTileFbm(131, 14, 3)
+  const r = makeRng(17)
+  const tint: number[] = []
+  for (let i = 0; i < 8; i++) tint.push(r())
+  const light = hex('#dcc6a2')
+  const dark = hex('#b99c74')
+  const m = new THREE.MeshStandardMaterial()
+  applyPbr(
+    m,
+    {
+      size: 1024,
+      repeat: [2.5, 2.5],
+      normalStrength: 1.6,
+      sample: (u, v) => {
+        const cu = u * 8
+        const i = Math.floor(cu)
+        const f = cu - i
+        const on = smoothstep(0.05, 0.12, f) * (1 - smoothstep(0.88, 0.95, f))
+        const g = fine(u, 0.31) * 0.7 + fine(u, v) * 0.3
+        const wood = mul(mix(light, dark, clamp01(0.2 + 0.4 * tint[i] + 0.4 * g)), 0.95 + 0.08 * g)
+        return {
+          albedo: mix(hex('#5a4733'), wood, on),
+          height: on,
+          roughness: lerp(0.95, 0.5 + 0.1 * g, on),
+          ao: lerp(0.35, 1, on),
+        }
+      },
+    },
+    1.2,
+  )
+  return m
+}
+
 function plain(color: string, rough: number, metal = 0): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: rough, metalness: metal })
 }
@@ -308,6 +477,16 @@ const makers: Record<MaterialId, () => THREE.MeshStandardMaterial> = {
   fur,
   screen: () => new THREE.MeshStandardMaterial({ color: '#05070c', emissive: new THREE.Color('#2a47a8'), emissiveIntensity: 0.9, roughness: 0.25 }),
   azulejoX,
+  wallSand: () => plaster('#e8e2d6', 0.12, 12, [0.42, 0.42], true),
+  wallGreige: () => plaster('#cfc8bc', 0.12, 13, [0.42, 0.42], true),
+  wallSage: () => plaster('#b7bfae', 0.12, 14, [0.42, 0.42], true),
+  wallOffwhite: () => plaster('#ece8df', 0.1, 15, [0.42, 0.42], true),
+  ceilingSoft: () => plaster('#f0eee9', 0.05, 22, [0.42, 0.42], true),
+  baseboardSoft: () => plain('#ece9e2', 0.7),
+  floorOak: oakFloor,
+  floorConcrete: concreteFloor,
+  tileSubway: subwayTile,
+  tileSlat: slatPanel,
 }
 
 /** Material pronto do catálogo; as texturas procedurais são assadas uma vez e guardadas. */

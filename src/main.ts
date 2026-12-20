@@ -7,6 +7,7 @@ import { mountPanel } from './editor/panel'
 import './editor/panel.css'
 import { createComposer } from './post'
 import { createRenderer } from './renderer'
+import { applyFinishes, loadFinishes, saveFinishes, type Finishes } from './room/finishes'
 import { createWorld } from './scene'
 
 const canvas = document.getElementById('app') as HTMLCanvasElement
@@ -22,6 +23,9 @@ if (renderer) {
     const world = createWorld(renderer)
     const rig = createCameraRig(camera, canvas, world.room.getObjectByName('ceiling') ?? undefined)
     const post = createComposer(renderer, world.scene, camera, 'media')
+
+    let finishes: Finishes = loadFinishes(localStorage)
+    applyFinishes(world.room, finishes)
 
     let saveTimer = 0
     const persist = (l: LayoutState) => {
@@ -43,6 +47,13 @@ if (renderer) {
     })
     const panel = mountPanel(document.getElementById('panel')!, {
       layout: editor.getLayout,
+      finishes: () => finishes,
+      setFinishes(f) {
+        finishes = f
+        applyFinishes(world.room, f)
+        saveFinishes(f, localStorage)
+        renderer.shadowMap.needsUpdate = true
+      },
       setOn: editor.setOn,
       setMaterial: editor.setMaterial,
       select: editor.select,
