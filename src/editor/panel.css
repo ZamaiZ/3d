@@ -1,0 +1,29 @@
+#panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 260px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 14px 14px 10px;
+  background: rgba(18, 16, 14, 0.78);
+  backdrop-filter: blur(10px);
+  color: #e8e2d6;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  font-size: 13px;
+  user-select: none;
+}
+#panel h1 { margin: 0 0 8px; font-size: 16px; letter-spacing: 0.02em; }
+#panel h2 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: #a89f8e; }
+#panel .seg { display: flex; margin-bottom: 6px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; overflow: hidden; }
+#panel .seg button { flex: 1; padding: 6px 4px; background: transparent; color: inherit; border: 0; cursor: pointer; font: inherit; }
+#panel .seg button + button { border-left: 1px solid rgba(255, 255, 255, 0.12); }
+#panel .seg button.on { background: #e8b86a; color: #1a1510; }
+#panel .row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+#panel .row.sel { background: rgba(232, 184, 106, 0.18); }
+#panel .row span { flex: 1; }
+#panel select { max-width: 110px; background: #26221d; color: inherit; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px; font: inherit; }
+#panel .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+#panel .btns button { padding: 6px 9px; background: #26221d; color: inherit; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; cursor: pointer; font: inherit; }
+#panel .hint { margin: 10px 0 0; color: #8d8576; font-size: 11px; line-height: 1.4; }
