@@ -1,8 +1,11 @@
 import { FURNITURE } from '../furniture/registry'
 import type { MaterialId } from '../materials/library'
 
-export type ItemState = { x: number; z: number; rotY: number; on: boolean; materials: Record<string, MaterialId> }
-export type LayoutState = { version: 1; items: Record<string, ItemState> }
+/** `y`: altura em metros acima da base do móvel (0 = apoiado no piso ou sobre a mesa). */
+export type ItemState = { x: number; z: number; y: number; rotY: number; on: boolean; materials: Record<string, MaterialId> }
+/** `setup`: versão da disposição do computador sobre a mesa; layouts salvos antes dela são reposicionados uma vez. */
+export const SETUP_VERSION = 4
+export type LayoutState = { version: 1; setup?: number; items: Record<string, ItemState> }
 
 const KEY = 'quarto3d.layout.v2'
 
@@ -11,6 +14,7 @@ function defaultItem(id: string): ItemState {
   return {
     x: d.defaultPlacement.x,
     z: d.defaultPlacement.z,
+    y: 0,
     rotY: d.defaultPlacement.rotY,
     on: d.defaultOn,
     materials: Object.fromEntries(d.materialSlots.map((s) => [s.slot, s.current])),
@@ -18,7 +22,7 @@ function defaultItem(id: string): ItemState {
 }
 
 export function defaultLayout(): LayoutState {
-  return { version: 1, items: Object.fromEntries(FURNITURE.map((f) => [f.id, defaultItem(f.id)])) }
+  return { version: 1, setup: SETUP_VERSION, items: Object.fromEntries(FURNITURE.map((f) => [f.id, defaultItem(f.id)])) }
 }
 
 export function serializeLayout(s: LayoutState): string {
@@ -38,6 +42,7 @@ export function parseLayout(json: string): LayoutState {
   if (!raw || typeof raw !== 'object' || (raw as { version?: unknown }).version !== 1) return defaultLayout()
   const items = (raw as { items?: unknown }).items
   const out = defaultLayout()
+  out.setup = num((raw as { setup?: unknown }).setup, 0)
   if (!items || typeof items !== 'object') return out
   for (const def of FURNITURE) {
     const it = (items as Record<string, unknown>)[def.id]
@@ -54,6 +59,7 @@ export function parseLayout(json: string): LayoutState {
     out.items[def.id] = {
       x: num(o.x, base.x),
       z: num(o.z, base.z),
+      y: Math.max(0, num(o.y, 0)),
       rotY: num(o.rotY, base.rotY),
       on: typeof o.on === 'boolean' ? o.on : base.on,
       materials: mats,

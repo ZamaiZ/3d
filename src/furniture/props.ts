@@ -5,36 +5,6 @@ import type { FurnitureDef } from './types'
 
 type Def = Omit<FurnitureDef, 'defaultPlacement'>
 const none: Def['materialSlots'] = []
-const silver = () => new THREE.MeshStandardMaterial({ color: '#b9bcc2', metalness: 0.8, roughness: 0.32 })
-
-function monitor(): THREE.Group {
-  const g = new THREE.Group()
-  g.name = 'monitor'
-  const bez = silver()
-  g.add(rbox(0.74, 0.44, 0.025, 0.008, bez, 0, 0.3, 0))
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), getMaterial('screen'))
-  scr.position.set(0, 0.3, 0.0135)
-  g.add(scr)
-  g.add(rbox(0.06, 0.1, 0.03, 0.01, getMaterial('blackPlastic'), 0, 0.06, -0.01))
-  g.add(rbox(0.22, 0.012, 0.14, 0.005, getMaterial('blackPlastic'), 0, 0.006, 0))
-  return g
-}
-
-function keyboard(): THREE.Group {
-  const g = new THREE.Group()
-  g.name = 'keyboard'
-  g.add(rbox(0.6, 0.004, 0.28, 0.002, new THREE.MeshStandardMaterial({ color: '#101012', roughness: 0.95 }), 0, 0.002, 0))
-  g.add(rbox(0.44, 0.022, 0.14, 0.008, new THREE.MeshStandardMaterial({ color: '#1c2a52', roughness: 0.5 }), -0.04, 0.015, 0.01))
-  const mouse = rbox(0.06, 0.03, 0.1, 0.02, getMaterial('blackPlastic'), 0.22, 0.019, 0.02)
-  g.add(mouse)
-  const led = new THREE.Mesh(
-    new THREE.BoxGeometry(0.02, 0.004, 0.01),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2a2a').multiplyScalar(3) }),
-  )
-  led.position.set(0.22, 0.036, 0.01)
-  g.add(led)
-  return g
-}
 
 /** Ventilador de chão de 40 cm (modelo preto com base pequena e grade profunda), inclinado um pouco para cima. */
 function fan(): THREE.Group {
@@ -142,12 +112,11 @@ function rug(slots: Record<string, MaterialId>): THREE.Group {
 }
 
 export const props: Def[] = [
-  { id: 'monitor', label: 'Monitor 32"', kind: 'small', attachedTo: 'desk', footprint: { w: 0.75, d: 0.2 }, defaultOn: true, solid: false, baseY: 0.75, materialSlots: none, build: monitor },
-  { id: 'keyboard', label: 'Teclado e mouse', kind: 'small', attachedTo: 'desk', footprint: { w: 0.62, d: 0.3 }, defaultOn: true, solid: false, baseY: 0.75, materialSlots: none, build: keyboard },
   { id: 'fan', label: 'Ventilador de chão', kind: 'main', footprint: { w: 0.42, d: 0.34 }, defaultOn: true, solid: true, baseY: 0, materialSlots: none, build: fan },
   {
     id: 'chair',
-    label: 'Cadeira',
+    label: 'Cadeira de plástico',
+    group: 'chair',
     kind: 'main',
     footprint: { w: 0.55, d: 0.55 },
     defaultOn: true,

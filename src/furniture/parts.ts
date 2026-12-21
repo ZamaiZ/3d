@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
+/** Menor dimensão maior (m) para uma peça projetar sombra. */
+const SHADOW_MIN = 0.1
+
 /** Caixa com quinas arredondadas: nada de aresta viva, é o que tira o ar de "CG". */
 export function rbox(
   w: number,
@@ -16,7 +19,8 @@ export function rbox(
   const rr = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4)
   const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.max(rr, 0.0005)), mat)
   m.position.set(x, y, z)
-  m.castShadow = m.receiveShadow = true
+  m.receiveShadow = true
+  m.castShadow = Math.max(w, h, d) >= SHADOW_MIN // parafusos, teclas e puxadores não projetam: só custam passes de sombra
   if (name) m.name = name
   return m
 }
@@ -30,7 +34,31 @@ export function handle(x: number, y: number, z: number, vertical = false, len = 
 }
 
 export function markShadows(g: THREE.Object3D) {
+  const size = new THREE.Vector3()
   g.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    o.receiveShadow = true
+    mesh.geometry.boundingBox ?? mesh.geometry.computeBoundingBox()
+    mesh.geometry.boundingBox!.getSize(size)
+    o.castShadow = Math.max(size.x * o.scale.x, size.y * o.scale.y, size.z * o.scale.z) >= SHADOW_MIN
   })
+}
+
+/**
+ * Marca um material como emissor de um canal de luz (`kb-keys`, `monitor-screen`…): o gerenciador de iluminação
+ * liga, apaga e tinge o brilho dele sem reconstruir o móvel.
+ */
+export function emit<T extends THREE.Material>(m: T, channel: string): T {
+  m.userData.emit = channel
+  return m
+}
+
+/** Ponto de luz dentro do móvel: posição e direção (+z local do ponto) onde o gerenciador de iluminação coloca luz, halo e feixe. */
+export function anchor(name: string, pos: [number, number, number], dir: [number, number, number] = [0, 0, 1]): THREE.Object3D {
+  const a = new THREE.Object3D()
+  a.name = `anchor:${name}`
+  a.position.set(...pos)
+  a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...dir).normalize())
+  return a
 }

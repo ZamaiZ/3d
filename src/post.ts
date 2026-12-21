@@ -27,6 +27,8 @@ export type Post = {
   render(dt: number): void
   setSize(w: number, h: number): void
   setQuality(q: QualityName): void
+  /** Fração (0,5 a 1) do pixel ratio da qualidade: resolução dinâmica em movimento. */
+  setScale(s: number): void
 }
 
 /** Cadeia: render → GTAO (oclusão ambiente) → bloom leve → tone mapping → grão e vinheta. */
@@ -44,6 +46,15 @@ export function createComposer(
   gtao.output = GTAOPass.OUTPUT.Default
   gtao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.5, thickness: 1.2, scale: 1.1, samples: 16 })
   composer.addPass(gtao)
+  // halos e feixes de luz (grupo `lighting-fx`) não entram na oclusão ambiente: viram retângulos escuros
+  const gtaoRender = gtao.render.bind(gtao) as (...a: unknown[]) => void
+  ;(gtao as unknown as { render: (...a: unknown[]) => void }).render = (...a) => {
+    const fx = scene.getObjectByName('lighting-fx')
+    const was = fx?.visible ?? true
+    if (fx) fx.visible = false
+    gtaoRender(...a)
+    if (fx) fx.visible = was
+  }
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.6, 0.95)
   composer.addPass(bloom)
   composer.addPass(new OutputPass())
@@ -51,13 +62,14 @@ export function createComposer(
   composer.addPass(fx)
 
   let q = quality
+  let scale = 1
   /** Sem SSAO nem bloom: renderiza direto na tela (MSAA nativo, sem passes), bem mais leve em GPU integrada. */
   let direct = !QUALITY[q].ssao && !QUALITY[q].bloom
   const apply = () => {
     gtao.enabled = QUALITY[q].ssao
     bloom.enabled = QUALITY[q].bloom
     direct = !QUALITY[q].ssao && !QUALITY[q].bloom
-    const pr = Math.min(window.devicePixelRatio, QUALITY[q].pixelRatio)
+    const pr = Math.min(window.devicePixelRatio, QUALITY[q].pixelRatio) * scale
     renderer.setPixelRatio(pr)
     composer.setPixelRatio(pr)
   }
@@ -77,6 +89,10 @@ export function createComposer(
     },
     setQuality(next) {
       q = next
+      apply()
+    },
+    setScale(s) {
+      scale = s
       apply()
     },
   }

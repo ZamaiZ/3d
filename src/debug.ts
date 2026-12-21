@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { getMaterial, type MaterialId } from './materials/library'
 
-const IDS: MaterialId[] = ['porcelain', 'plaster', 'ceiling', 'baseboard', 'pine', 'honeyWood', 'whiteLacquer', 'patchwork', 'aluminum', 'blackPlastic', 'fur', 'screen', 'azulejoX']
+const IDS: MaterialId[] = ['porcelain', 'plaster', 'ceiling', 'baseboard', 'pine', 'honeyWood', 'whiteLacquer', 'patchwork', 'aluminum', 'blackPlastic', 'fur', 'screen', 'azulejoX', 'blackMelamine', 'blackMetal', 'leatherBrown', 'leatherBlack', 'leatherTan', 'chrome', 'cinnamonWood', 'offWhiteMatte', 'suedeBlack']
 
 /** Folha de amostras dos materiais (abrir com ?debug=materials). */
 export function materialSheet(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {

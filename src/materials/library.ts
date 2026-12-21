@@ -26,6 +26,15 @@ export type MaterialId =
   | 'floorConcrete'
   | 'tileSubway'
   | 'tileSlat'
+  | 'blackMelamine'
+  | 'blackMetal'
+  | 'leatherBrown'
+  | 'leatherBlack'
+  | 'leatherTan'
+  | 'chrome'
+  | 'cinnamonWood'
+  | 'offWhiteMatte'
+  | 'suedeBlack'
 
 export const MATERIAL_LABELS: Record<MaterialId, string> = {
   porcelain: 'Porcelanato',
@@ -51,6 +60,15 @@ export const MATERIAL_LABELS: Record<MaterialId, string> = {
   floorConcrete: 'Cimento claro',
   tileSubway: 'Azulejo tijolinho',
   tileSlat: 'Ripado de carvalho',
+  blackMelamine: 'Preto fosco (MDP)',
+  blackMetal: 'Metal preto',
+  leatherBrown: 'Couro marrom',
+  leatherBlack: 'Couro preto',
+  leatherTan: 'Couro caramelo',
+  chrome: 'Cromado',
+  cinnamonWood: 'Madeira cinamomo',
+  offWhiteMatte: 'Off-white fosco',
+  suedeBlack: 'Suede preto',
 }
 
 type RGB = [number, number, number]
@@ -436,6 +454,55 @@ function slatPanel(): THREE.MeshStandardMaterial {
   return m
 }
 
+/** MDP preto fosco: grão finíssimo e brilho setinado, como o tampo e o gaveteiro da referência. */
+function blackMelamine(): THREE.MeshStandardMaterial {
+  const grain = makeTileFbm(141, 96, 2)
+  const cloud = makeTileFbm(142, 3, 3)
+  const m = new THREE.MeshStandardMaterial()
+  applyPbr(
+    m,
+    {
+      size: 512,
+      repeat: [1, 1],
+      normalStrength: 0.5,
+      sample: (u, v) => {
+        const g = grain(u, v)
+        const c = cloud(u, v)
+        return { albedo: mul(hex('#17181a'), 0.9 + 0.2 * g + 0.06 * c), height: g, roughness: 0.5 + 0.1 * g, ao: 1 }
+      },
+    },
+    0.4,
+  )
+  return m
+}
+
+
+/** Couro sintético com poro fino e brilho suave. */
+function leather(base: string, seed: number): THREE.MeshPhysicalMaterial {
+  const pore = makeTileFbm(seed, 56, 2)
+  const cloud = makeTileFbm(seed + 1, 4, 3)
+  const lit = hex(base)
+  const m = new THREE.MeshPhysicalMaterial()
+  applyPbr(
+    m,
+    {
+      size: 512,
+      repeat: [1, 1],
+      normalStrength: 1.1,
+      sample: (u, v) => {
+        const p = pore(u, v)
+        const c = cloud(u, v)
+        return { albedo: mul(lit, 0.9 + 0.12 * c + 0.06 * p), height: p, roughness: 0.38 + 0.18 * p, ao: 0.9 + 0.1 * c }
+      },
+    },
+    0.7,
+  )
+  m.clearcoat = 0.25
+  m.clearcoatRoughness = 0.4
+  return m
+}
+
+
 function plain(color: string, rough: number, metal = 0): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: rough, metalness: metal })
 }
@@ -487,6 +554,15 @@ const makers: Record<MaterialId, () => THREE.MeshStandardMaterial> = {
   floorConcrete: concreteFloor,
   tileSubway: subwayTile,
   tileSlat: slatPanel,
+  blackMelamine,
+  leatherBrown: () => leather('#5b3322', 151),
+  leatherBlack: () => leather('#1b1b1e', 152),
+  leatherTan: () => leather('#a56d42', 153),
+  chrome: () => new THREE.MeshStandardMaterial({ color: '#dfe2e6', metalness: 1, roughness: 0.16 }),
+  cinnamonWood: () => wood('#b5672f', '#7d4020', 61, 0.85, false),
+  offWhiteMatte: () => plain('#d3cfc3', 0.78),
+  suedeBlack: () => new THREE.MeshPhysicalMaterial({ color: '#1a191b', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.5, sheenColor: new THREE.Color('#4a4650') }),
+  blackMetal: () => new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 0.42, metalness: 0.55 }),
 }
 
 /** Material pronto do catálogo; as texturas procedurais são assadas uma vez e guardadas. */

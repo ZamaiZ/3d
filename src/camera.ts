@@ -7,6 +7,7 @@ export type Preset = 'porta' | 'canto-mesa' | 'cima'
 export type CameraMode = 'orbita' | 'primeira-pessoa'
 
 const MARGIN = 0.18
+const EYE_HEIGHT = 1.6
 
 const PRESETS: Record<Preset, { pos: [number, number, number]; target: [number, number, number] }> = {
   // de quem está parado na porta olhando para dentro (como descrito no layout)
@@ -21,6 +22,10 @@ export type CameraRig = {
   setMode(m: CameraMode): void
   update(dt: number): void
   readonly mode: CameraMode
+  /** Mouse capturado no modo andar (Esc solta e mostra o cursor). */
+  readonly locked: boolean
+  /** Bloqueia as teclas Z e R da câmera (modo edição de posicionamento). */
+  inputLocked: boolean
 }
 
 /** Órbita livre (padrão) ou primeira pessoa (WASD + mouse, clique para capturar). A câmera nunca sai do cômodo. */
@@ -53,7 +58,16 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
 
   const fp = new PointerLockControls(camera, dom)
   const keys = new Set<string>()
-  window.addEventListener('keydown', (e) => keys.add(e.code))
+  window.addEventListener('keydown', (e) => {
+    keys.add(e.code)
+    const tag = (e.target as HTMLElement)?.tagName
+    const free = !rig.inputLocked && !e.ctrlKey && !e.metaKey && tag !== 'SELECT' && tag !== 'INPUT'
+    if (e.code === 'KeyR' && !e.repeat && free) {
+      fovTarget = FOV_HOME
+      if (rig.mode === 'primeira-pessoa') camera.position.y = EYE_HEIGHT
+    }
+    if (e.code === 'KeyZ' && !e.repeat && free) rig.setMode(rig.mode === 'orbita' ? 'primeira-pessoa' : 'orbita')
+  })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   dom.addEventListener('click', () => {
     if (rig.mode === 'primeira-pessoa' && !fp.isLocked) fp.lock()
@@ -66,12 +80,17 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
     p.y = THREE.MathUtils.clamp(p.y, 0.15, ROOM.height - 0.1)
   }
 
-  let mode: CameraMode = 'orbita'
+  let mode: CameraMode = 'primeira-pessoa'
+  orbit.enabled = false
   const rig: CameraRig = {
     orbit,
     get mode() {
       return mode
     },
+    get locked() {
+      return fp.isLocked
+    },
+    inputLocked: false,
     setPreset(id) {
       const pr = PRESETS[id]
       rig.setMode('orbita')
@@ -90,7 +109,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
         orbit.target.copy(camera.position).addScaledVector(dir, 1.5)
         orbit.update()
       } else {
-        camera.position.y = 1.6
+        camera.position.y = EYE_HEIGHT
         if (ceiling) ceiling.visible = true
       }
     },
@@ -102,6 +121,11 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
       if (mode === 'orbita') {
         orbit.update()
       } else if (fp.isLocked) {
+        // Q/E: desce e sobe a câmera (na órbita, Q/E giram o móvel selecionado)
+        if (keys.has('KeyE')) camera.position.y += 0.9 * dt
+        if (keys.has('KeyQ')) camera.position.y -= 0.9 * dt
+      }
+      if (mode !== 'orbita' && fp.isLocked) {
         const v = 1.6 * dt
         if (keys.has('KeyW') || keys.has('ArrowUp')) fp.moveForward(v)
         if (keys.has('KeyS') || keys.has('ArrowDown')) fp.moveForward(-v)
@@ -112,5 +136,6 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, dom: HTMLElemen
     },
   }
   rig.setPreset('porta')
+  rig.setMode('primeira-pessoa')
   return rig
 }

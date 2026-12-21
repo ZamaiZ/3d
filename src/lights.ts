@@ -1,12 +1,17 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { QUALITY, ROOM, type QualityName } from './config'
+import { kelvinColor } from './lighting/state'
 
 export type LightMode = 'noite' | 'dia'
 
 export type Lights = {
   group: THREE.Group
   setMode(m: LightMode): void
+  /** Lâmpada do teto: liga/desliga, nível (0 a 1) e temperatura em K. */
+  setCeiling(c: { on: boolean; level: number; kelvin: number }): void
+  /** Onde fica a lâmpada (para o halo). */
+  ceilingPos: THREE.Vector3
   setQuality(q: QualityName): void
 }
 
@@ -18,12 +23,14 @@ export function buildLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer, m
   const group = new THREE.Group()
   group.name = 'lights'
 
-  const lamp = new THREE.PointLight('#ffeed8', 15, 0, 2)
+  const CEILING_MAX = 14
+  const lamp = new THREE.PointLight('#ffd9a8', 0, 0, 2)
   lamp.position.set(ROOM.width / 2, ROOM.height - 0.16, ROOM.depth / 2)
   lamp.castShadow = true
   lamp.shadow.bias = -0.0006
   lamp.shadow.normalBias = 0.02
-  lamp.shadow.radius = 5
+  lamp.shadow.radius = 9 // sombra bem difusa: a luz do teto é de ambiente, não de holofote
+  lamp.shadow.blurSamples = 16
   lamp.shadow.camera.near = 0.1
   lamp.shadow.camera.far = 8
   group.add(lamp)
@@ -70,19 +77,22 @@ export function buildLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer, m
 
   const setMode = (m: LightMode) => {
     if (m === 'noite') {
-      lamp.intensity = 15
       win.intensity = 0
-      scene.environmentIntensity = 0.12
-      fill.intensity = 0.12
-      ;(bulb.material as THREE.MeshBasicMaterial).color.set('#fff2d6').multiplyScalar(6)
+      scene.environmentIntensity = 0.1
+      fill.intensity = 0.1
     } else {
-      lamp.intensity = 0.5
       win.intensity = 2.6
       win.color.set('#fff4e0')
       scene.environmentIntensity = 0.25
       fill.intensity = 0.2
-      ;(bulb.material as THREE.MeshBasicMaterial).color.set('#fff2d6').multiplyScalar(1.5)
     }
+  }
+  const setCeiling = (c: { on: boolean; level: number; kelvin: number }) => {
+    const p = c.on ? c.level : 0
+    kelvinColor(c.kelvin, lamp.color)
+    lamp.intensity = CEILING_MAX * p
+    const glowCol = kelvinColor(c.kelvin).multiplyScalar(c.on ? 0.6 + 4 * c.level : 0.25)
+    ;(bulb.material as THREE.MeshBasicMaterial).color.copy(glowCol)
   }
   const setQuality = (q: QualityName) => {
     const s = QUALITY[q].shadowMapSize
@@ -93,6 +103,7 @@ export function buildLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer, m
     }
   }
   setMode(mode)
+  setCeiling({ on: true, level: 0.24, kelvin: 3200 })
   setQuality('media')
-  return { group, setMode, setQuality }
+  return { group, setMode, setCeiling, ceilingPos: lamp.position, setQuality }
 }

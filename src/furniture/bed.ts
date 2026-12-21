@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { getMaterial, type MaterialId } from '../materials/library'
 import { rbox } from './parts'
+import { HEADBOARD_D, HEADBOARD_NS } from './headboard'
 import type { FurnitureDef } from './types'
 
 const W = 1.38 // colchão de casal padrão
@@ -29,9 +30,13 @@ export const bed: Omit<FurnitureDef, 'defaultPlacement'> = {
   label: 'Cama',
   kind: 'main',
   footprint: { w: W, d: D },
+  group: 'bed',
+  inheritPlacement: true,
   defaultOn: true,
   solid: true,
   baseY: 0,
+  // cabeceira encostada na cabeceira da cama e abajur sobre o criado-mudo da direita
+  attachSlots: { headboard: [0, -(D / 2 + HEADBOARD_D / 2)], abajur: [HEADBOARD_NS.x, -(D / 2 + HEADBOARD_D / 2) + HEADBOARD_NS.z] },
   materialSlots: [{ slot: 'cover', label: 'Colcha', allowed: ['patchwork', 'whiteLacquer', 'blackPlastic'], current: 'patchwork' }],
   build,
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { getMaterial, type MaterialId } from '../materials/library'
 import { handle, rbox } from './parts'
+import { SETUP_SLOTS } from './setupSlots'
 import type { FurnitureDef } from './types'
 
 const W = 1.9
@@ -40,7 +41,11 @@ function build(slots: Record<string, MaterialId>): THREE.Group {
 
 export const desk: Omit<FurnitureDef, 'defaultPlacement'> = {
   id: 'desk',
-  label: 'Escrivaninha',
+  label: 'Escrivaninha (madeira)',
+  group: 'desk',
+  inheritPlacement: true,
+  surfaceY: TOP,
+  attachSlots: SETUP_SLOTS,
   kind: 'main',
   footprint: { w: W, d: D },
   defaultOn: true,

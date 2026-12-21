@@ -77,6 +77,8 @@ export const wardrobe: Omit<FurnitureDef, 'defaultPlacement'> = {
   label: 'Guarda-roupa',
   kind: 'main',
   footprint: { w: W, d: D },
+  group: 'wardrobe',
+  inheritPlacement: true,
   defaultOn: true,
   solid: true,
   baseY: 0,
